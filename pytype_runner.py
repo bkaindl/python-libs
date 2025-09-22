@@ -142,7 +142,9 @@ def to_markdown(me, fp, returncode, results, branch_url):
     mylink = f"[{me}]({branch_url}/{me}.py)"
     pytype_link = "[pytype](https://google.github.io/pytype)"
     if len(results) or returncode:
-        fp.write(f"\n#### {mylink} reports these {pytype_link} error messages:\n")
+        fp.write(f"\n#### {mylink} reports these error messages:\n")
+        if not clen(results):
+            fp.write(f"\n*Note: pytype exited with code {returncode}, check the CI logs*\n")
         fp.write(pd.DataFrame(results).to_markdown())
     else:
         fp.write(f"\n#### Congratulations, {mylink} reports no {pytype_link} errors.\n")
@@ -163,13 +165,20 @@ def setup_and_run_pytype_action(scriptname: str):
         branch = os.environ.get("GITHUB_HEAD_REF", None) or os.environ.get("GITHUB_REF_NAME", None)
         filelink_baseurl = f"{server_url}/{repository}/blob/{branch}"
     retcode, results = run_pytype_and_parse_annotations(xfail_files, filelink_baseurl)
-    # Write the panda dable to a markdown output file:
+    # Write the panda table to a markdown output file:
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY", None)
     if summary_file:
         with open(summary_file, "w", encoding="utf-8") as fp:
             to_markdown(scriptname, fp, retcode, results, filelink_baseurl)
+            fp.write("Results:")
+            fp.write(pd.DataFrame(results).to_markdown())
+            fp.write("Done: " + retcode * "with errors " + (not retcode) * "without errors")
     else:
         to_markdown(scriptname, sys.stdout, retcode, results, filelink_baseurl)
+    sys.stdout.write("Results:")
+    sys.stdout.write(pd.DataFrame(results).to_markdown())
+    sys.stdout.write("Done: " + retcode * "with errors " + (not retcode) * "without errors")
+    return retcode
 
 
 if __name__ == "__main__":
